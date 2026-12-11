@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import "./styles/Cursor.css";
 
 interface TrailPoint {
@@ -21,9 +21,6 @@ interface Spark {
 const Cursor = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const starRef = useRef<HTMLDivElement | null>(null);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isClicked, setIsClicked] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     // Touch devices fallback (native touch gestures)
@@ -36,7 +33,7 @@ const Cursor = () => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animId: number;
+    let animId = 0;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
@@ -51,33 +48,46 @@ const Cursor = () => {
     const trail: TrailPoint[] = [];
     const sparks: Spark[] = [];
     let currentAngle = 0;
+    let isVisible = false;
+    let isHovered = false;
 
     const colors = ["#c2a4ff", "#a855f7", "#e9d5ff", "#ffffff", "#38bdf8"];
+
+    const scheduleRender = () => {
+      if (!animId) {
+        animId = requestAnimationFrame(render);
+      }
+    };
 
     const onMouseMove = (e: MouseEvent) => {
       mouse.x = e.clientX;
       mouse.y = e.clientY;
-      setIsVisible(true);
+      if (!isVisible) {
+        isVisible = true;
+        star.classList.add("cursor-visible");
+      }
 
       const dx = mouse.x - prevMouse.x;
       const dy = mouse.y - prevMouse.y;
-      const speed = Math.sqrt(dx * dx + dy * dy);
+      const speedSq = dx * dx + dy * dy;
 
       // Angle orientation in direction of movement like a rocket/shooting star
-      if (speed > 1.5) {
+      if (speedSq > 2.25) {
         const targetAngle = (Math.atan2(dy, dx) * 180) / Math.PI + 45;
-        // Smooth angle rotation
         let diff = targetAngle - currentAngle;
         while (diff < -180) diff += 360;
         while (diff > 180) diff -= 360;
         currentAngle += diff * 0.35;
       }
 
-      // Add trail point
+      // Add trail point (capped for high-speed flicks)
       trail.push({ x: mouse.x, y: mouse.y, time: performance.now() });
+      if (trail.length > 24) {
+        trail.shift();
+      }
 
-      // Spawn stardust sparks when moving fast
-      if (speed > 3 && Math.random() < 0.6) {
+      // Spawn stardust sparks when moving fast (capped total sparks)
+      if (speedSq > 9 && sparks.length < 30 && Math.random() < 0.5) {
         sparks.push({
           x: mouse.x + (Math.random() - 0.5) * 8,
           y: mouse.y + (Math.random() - 0.5) * 8,
@@ -95,13 +105,14 @@ const Cursor = () => {
 
       // Update star head position & rotation instantly
       star.style.transform = `translate3d(${mouse.x}px, ${mouse.y}px, 0) rotate(${currentAngle}deg)`;
+      scheduleRender();
     };
 
     const onMouseDown = () => {
-      setIsClicked(true);
+      star.classList.add("star-clicked");
       // Burst star sparks on click
-      for (let i = 0; i < 12; i++) {
-        const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5);
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5);
         const speed = Math.random() * 3.5 + 2;
         sparks.push({
           x: mouse.x,
@@ -110,79 +121,89 @@ const Cursor = () => {
           vy: Math.sin(angle) * speed,
           size: Math.random() * 3.5 + 2,
           alpha: 1,
-          decay: 0.035,
+          decay: 0.04,
           color: colors[Math.floor(Math.random() * colors.length)],
         });
       }
+      scheduleRender();
     };
 
-    const onMouseUp = () => setIsClicked(false);
-    const onMouseLeave = () => setIsVisible(false);
-    const onMouseEnter = () => setIsVisible(true);
+    const onMouseUp = () => star.classList.remove("star-clicked");
+    const onMouseLeave = () => {
+      isVisible = false;
+      star.classList.remove("cursor-visible");
+    };
+    const onMouseEnter = () => {
+      isVisible = true;
+      star.classList.add("cursor-visible");
+    };
 
     document.addEventListener("mousemove", onMouseMove, { passive: true });
-    document.addEventListener("mousedown", onMouseDown);
-    document.addEventListener("mouseup", onMouseUp);
-    document.addEventListener("mouseleave", onMouseLeave);
-    document.addEventListener("mouseenter", onMouseEnter);
+    document.addEventListener("mousedown", onMouseDown, { passive: true });
+    document.addEventListener("mouseup", onMouseUp, { passive: true });
+    document.addEventListener("mouseleave", onMouseLeave, { passive: true });
+    document.addEventListener("mouseenter", onMouseEnter, { passive: true });
 
     const handleMouseOver = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      const interactive = target.closest(
+      const nextHovered = !!target.closest(
         "a, button, [data-cursor], input, textarea, select, .work-image-in, .carousel-btn, .carousel-dot-btn, .work-btn, .social-icons a, .resume-button"
       );
-      setIsHovered(!!interactive);
+      if (nextHovered !== isHovered) {
+        isHovered = nextHovered;
+        star.classList.toggle("star-hovered", nextHovered);
+      }
     };
     document.addEventListener("mouseover", handleMouseOver, { passive: true });
 
-    // Main 60FPS render loop for neon trail line & sparks
+    // On-demand 60FPS render loop for neon trail line & sparks (no expensive shadowBlur)
     const render = () => {
+      animId = 0;
       ctx.clearRect(0, 0, width, height);
 
       const now = performance.now();
-      const maxAge = 260; // Trail duration in ms
+      const maxAge = 240; // Trail duration in ms
 
       // Filter old trail points
       while (trail.length > 0 && now - trail[0].time > maxAge) {
         trail.shift();
       }
 
-      // Draw Glowing Rocket / Shooting Star Neon Trail
+      // Draw Glowing Rocket / Shooting Star Neon Trail using fast layered strokes
       if (trail.length > 1) {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
         for (let i = 1; i < trail.length; i++) {
           const p1 = trail[i - 1];
           const p2 = trail[i];
           const ageRatio = (now - p2.time) / maxAge;
-          const progress = 1 - Math.min(Math.max(ageRatio, 0), 1); // 1 at cursor, 0 at tail
+          const progress = 1 - Math.min(Math.max(ageRatio, 0), 1);
 
           if (progress <= 0) continue;
 
-          // Outer glowing aura beam
+          // Soft outer aura (no shadowBlur Gaussian pass)
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          ctx.lineWidth = progress * 6;
-          ctx.strokeStyle = `rgba(168, 85, 247, ${progress * 0.45})`;
-          ctx.shadowColor = "#c2a4ff";
-          ctx.shadowBlur = 12;
+          ctx.lineWidth = progress * 9;
+          ctx.strokeStyle = `rgba(168, 85, 247, ${progress * 0.22})`;
           ctx.stroke();
 
-          // Inner bright core streak
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.lineWidth = progress * 2.2;
+          // Mid neon violet glow
+          ctx.lineWidth = progress * 5;
+          ctx.strokeStyle = `rgba(194, 164, 255, ${progress * 0.48})`;
+          ctx.stroke();
+
+          // Inner bright white core streak
+          ctx.lineWidth = progress * 2;
           ctx.strokeStyle = `rgba(255, 255, 255, ${progress * 0.95})`;
-          ctx.shadowColor = "#ffffff";
-          ctx.shadowBlur = 6;
           ctx.stroke();
         }
       }
 
-      // Update & render stardust sparks
+      // Update & render stardust sparks without shadowBlur or ctx.save/restore
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.x += s.vx;
@@ -196,14 +217,10 @@ const Cursor = () => {
           continue;
         }
 
-        ctx.save();
-        ctx.shadowColor = s.color;
-        ctx.shadowBlur = 8;
-        ctx.fillStyle = s.color;
-        ctx.globalAlpha = Math.max(s.alpha, 0);
-
-        // Draw 4-point micro star spark
         const r = s.size;
+        ctx.globalAlpha = Math.max(s.alpha, 0);
+        ctx.fillStyle = s.color;
+
         ctx.beginPath();
         ctx.moveTo(s.x, s.y - r);
         ctx.quadraticCurveTo(s.x, s.y, s.x + r, s.y);
@@ -211,16 +228,16 @@ const Cursor = () => {
         ctx.quadraticCurveTo(s.x, s.y, s.x - r, s.y);
         ctx.quadraticCurveTo(s.x, s.y, s.x, s.y - r);
         ctx.fill();
-        ctx.restore();
       }
+      ctx.globalAlpha = 1;
 
-      animId = requestAnimationFrame(render);
+      if (trail.length > 0 || sparks.length > 0) {
+        animId = requestAnimationFrame(render);
+      }
     };
 
-    animId = requestAnimationFrame(render);
-
     return () => {
-      cancelAnimationFrame(animId);
+      if (animId) cancelAnimationFrame(animId);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mousedown", onMouseDown);
@@ -234,12 +251,7 @@ const Cursor = () => {
   return (
     <>
       <canvas ref={canvasRef} className="cursor-canvas" />
-      <div
-        ref={starRef}
-        className={`cursor-star ${isHovered ? "star-hovered" : ""} ${
-          isClicked ? "star-clicked" : ""
-        } ${isVisible ? "cursor-visible" : ""}`}
-      >
+      <div ref={starRef} className="cursor-star">
         <svg
           viewBox="0 0 32 32"
           className="star-svg"
@@ -251,19 +263,11 @@ const Cursor = () => {
               <stop offset="50%" stopColor="#c2a4ff" />
               <stop offset="100%" stopColor="#8b5cf6" />
             </linearGradient>
-            <filter id="starGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
           {/* Outer Star Aura */}
           <path
             d="M16 2 C16 10, 10 16, 2 16 C10 16, 16 22, 16 30 C16 22, 22 16, 30 16 C22 16, 16 10, 16 2 Z"
             fill="url(#starGradient)"
-            filter="url(#starGlow)"
           />
           {/* Inner Bright Spark Core */}
           <path

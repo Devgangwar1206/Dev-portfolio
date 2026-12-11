@@ -119,14 +119,17 @@ const Scene = () => {
         landingDiv.addEventListener("touchend", onTouchEnd, { passive: true });
       }
 
-      let animId: number;
+      let animId = 0;
+      let isInViewport = true;
 
       const animate = () => {
+        if (!isMounted || document.hidden || !isInViewport) {
+          animId = 0;
+          return;
+        }
         animId = requestAnimationFrame(animate);
 
         const delta = Math.min(clock.getDelta(), 0.1);
-
-        if (document.hidden) return;
 
         if (headBone) {
           handleHeadRotation(
@@ -144,11 +147,42 @@ const Scene = () => {
         }
         renderer.render(scene, camera);
       };
+
+      const startAnimation = () => {
+        if (!animId && isMounted && !document.hidden && isInViewport) {
+          clock.getDelta();
+          animId = requestAnimationFrame(animate);
+        }
+      };
+
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          isInViewport = entry.isIntersecting;
+          if (isInViewport) {
+            startAnimation();
+          } else if (animId) {
+            cancelAnimationFrame(animId);
+            animId = 0;
+          }
+        },
+        { rootMargin: "120px 0px 120px 0px" }
+      );
+      observer.observe(canvasDiv.current);
+
+      const onVisibilityChange = () => {
+        if (!document.hidden) {
+          startAnimation();
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibilityChange);
+
       animate();
 
       return () => {
         isMounted = false;
-        cancelAnimationFrame(animId);
+        if (animId) cancelAnimationFrame(animId);
+        observer.disconnect();
+        document.removeEventListener("visibilitychange", onVisibilityChange);
         clearTimeout(debounce);
         document.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("resize", onWindowResize);

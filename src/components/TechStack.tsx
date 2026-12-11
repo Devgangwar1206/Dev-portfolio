@@ -53,22 +53,18 @@ function SphereGeo({
   isActive,
 }: SphereProps) {
   const api = useRef<RapierRigidBody | null>(null);
+  const impulseScale = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((_state, delta) => {
-    if (!isActive) return;
+    if (!isActive || !api.current) return;
     delta = Math.min(0.1, delta);
+    impulseScale.set(-50 * delta * scale, -150 * delta * scale, -50 * delta * scale);
     const impulse = vec
-      .copy(api.current!.translation())
+      .copy(api.current.translation())
       .normalize()
-      .multiply(
-        new THREE.Vector3(
-          -50 * delta * scale,
-          -150 * delta * scale,
-          -50 * delta * scale
-        )
-      );
+      .multiply(impulseScale);
 
-    api.current?.applyImpulse(impulse, true);
+    api.current.applyImpulse(impulse, true);
   });
 
   return (
@@ -105,18 +101,17 @@ type PointerProps = {
 
 function Pointer({ vec = new THREE.Vector3(), isActive }: PointerProps) {
   const ref = useRef<RapierRigidBody>(null);
+  const targetPos = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ pointer, viewport }) => {
-    if (!isActive) return;
-    const targetVec = vec.lerp(
-      new THREE.Vector3(
-        (pointer.x * viewport.width) / 2,
-        (pointer.y * viewport.height) / 2,
-        0
-      ),
-      0.2
+    if (!isActive || !ref.current) return;
+    targetPos.set(
+      (pointer.x * viewport.width) / 2,
+      (pointer.y * viewport.height) / 2,
+      0
     );
-    ref.current?.setNextKinematicTranslation(targetVec);
+    const targetVec = vec.lerp(targetPos, 0.2);
+    ref.current.setNextKinematicTranslation(targetVec);
   });
 
   return (
@@ -155,7 +150,7 @@ const TechStack = () => {
       ([entry]) => {
         setIsInView(entry.isIntersecting);
       },
-      { rootMargin: "250px 0px 250px 0px" }
+      { rootMargin: "100px 0px 100px 0px" }
     );
 
     observer.observe(el);
@@ -179,13 +174,20 @@ const TechStack = () => {
     );
   }, []);
 
+  const sphereMaterials = useMemo(() => {
+    return spheres.map(
+      (_, i) => materials[i % materials.length]
+    );
+  }, [materials]);
+
   return (
     <div className="techstack" id="techstack">
       <h2 className="desktop-tech-title">My Techstack</h2>
       <Canvas
         shadows
+        dpr={isMobile ? [1, 1.25] : [1, 1.5]}
         frameloop={isInView ? "always" : "never"}
-        gl={{ alpha: true, stencil: false, depth: false, antialias: false }}
+        gl={{ alpha: true, stencil: false, depth: false, antialias: false, powerPreference: "high-performance" }}
         camera={{
           position: [0, 0, isMobile ? 28 : 20],
           fov: isMobile ? 38 : 32.5,
@@ -211,9 +213,7 @@ const TechStack = () => {
             <SphereGeo
               key={i}
               {...props}
-              material={
-                materials[Math.floor(Math.random() * materials.length)]
-              }
+              material={sphereMaterials[i]}
               isActive={isInView}
             />
           ))}
@@ -223,9 +223,17 @@ const TechStack = () => {
           environmentIntensity={0.5}
           environmentRotation={[0, 4, 2]}
         />
-        <EffectComposer enableNormalPass={false}>
-          <N8AO color="#0f002c" aoRadius={2} intensity={1.15} />
-        </EffectComposer>
+        {!isMobile && (
+          <EffectComposer enableNormalPass={false} multisampling={0}>
+            <N8AO
+              color="#0f002c"
+              aoRadius={2}
+              intensity={1.15}
+              halfRes
+              quality="performance"
+            />
+          </EffectComposer>
+        )}
       </Canvas>
     </div>
   );

@@ -13,8 +13,8 @@ const Navbar = () => {
     smoother = ScrollSmoother.create({
       wrapper: "#smooth-wrapper",
       content: "#smooth-content",
-      smooth: 1,
-      speed: 1.2,
+      smooth: 0.85,
+      speed: 1,
       effects: true,
       autoResize: true,
       ignoreMobileResize: true,
