@@ -36,6 +36,21 @@ const projects = [
   },
   {
     number: "03",
+           title: "RPS Arena",
+    category: "Full Stack Web Game",
+    tools: "Next.js, React, TypeScript, Java, Spring Boot, PostgreSQL, REST APIs, Tailwind CSS",
+    bullets: [
+      "Built a Rock-Paper-Scissors web game featuring a fair server-side random AI opponent.",
+      "Engineered Spring Boot REST APIs and PostgreSQL persistence for player scores and rankings.",
+      "Integrated Next.js API proxies, localStorage guest profiles, and a live searchable global leaderboard.",
+      "Deployed across Vercel, Render, and Supabase with arcade animations and custom audio controls.",
+    ],
+    liveDemo: "https://rock-paper-game-flax.vercel.app/",
+    github: "https://github.com/Devgangwar1206/rock-paper-game.git",
+    image: "/images/rpsgame.png",
+  },
+  {
+    number: "04",
     title: "iNexarum Web App",
     category: "Full Stack Internship Platform",
     tools: "Java, Spring Boot, React.js, PostgreSQL, REST APIs, Git, Agile",
@@ -49,20 +64,7 @@ const projects = [
     github: "https://github.com",
     image: "/images/placeholder.webp",
   },
-  {
-    number: "04",
-    title: "Core Java & Backend Lab",
-    category: "Microservices & Concurrent Systems",
-    tools: "Core Java (OOP, Streams, Multithreading), Spring Security, MySQL, Docker, Postman",
-    bullets: [
-      "Advanced Java implementations utilizing OOP design patterns, Collections Framework, and Streams API.",
-      "Concurrent multithreaded processing for high-volume background data processing tasks.",
-      "Role-Based Access Control (RBAC), JWT token lifecycle management, and relational database tuning.",
-    ],
-    liveDemo: "https://github.com",
-    github: "https://github.com",
-    image: "/images/placeholder.webp",
-  },
+  
 ];
 
 const Work = () => {
