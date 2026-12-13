@@ -220,6 +220,3 @@ npm run lint
 
 ---
 
-## Credits & Attribution
-
-Base portfolio layout and 3D scene inspiration adapted from **Moncy Yohannan**, customized and engineered with personal Java Full Stack projects, career history, responsive mobile/tablet UX, production deployment fixes, and 60fps performance optimizations by **Dev Gangwar**. See `LICENSE` for license terms.
